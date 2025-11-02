@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>LCS Visualizer — DP & Backtrack</title>
+<style>
+body{
+  background:#0d1117; color:#e6eef8;
+  font-family:Arial, sans-serif; margin:0; padding:20px;
+}
+.container{max-width:900px;margin:auto}
+input,button{
+  padding:8px 10px;border-radius:8px;border:1px solid #444;background:#161b22;color:#fff;
+}
+button{cursor:pointer;background:#7c3aed;border:0}
+button.secondary{background:#222;border:1px solid #555}
+table{border-collapse:collapse;margin-top:12px}
+td,th{
+  width:42px;height:42px;text-align:center;
+  border:1px solid rgba(255,255,255,0.2)
+}
+.cell-match{
+  background:rgba(34,197,94,0.25);
+  border-color:#22c55e;
+}
+.cell-current{
+  background:rgba(124,58,237,0.5);
+  transform:scale(1.05);
+}
+.cell-path{
+  outline:3px solid rgba(124,58,237,0.4);
+}
+.char-label{font-size:13px;color:#94a3b8}
+.dp-value{font-weight:bold}
+#lcsFinal{margin-top:12px;font-size:18px;color:#22c55e}
+</style>
+</head>
+
+<body>
+<div class="container">
+<h2>Longest Common Subsequence Visualizer</h2>
+
+<input id="s1" placeholder="String 1" value="ABCBDAB">
+<input id="s2" placeholder="String 2" value="BDCABA">
+<button id="build">Build DP</button>
+<button id="auto" class="secondary">Auto Backtrack</button>
+<button id="step" class="secondary">Step Backtrack</button>
+<button id="reset" class="secondary">Reset</button>
+
+<div id="grid"></div>
+<div id="lcsFinal"></div>
+</div>
+
+<script>
+const el = id => document.getElementById(id);
+let dp, path=[], finalPath=[], anim=null, pos=0;
+
+function buildDP(){
+  clearAnim();
+  const A=el('s1').value, B=el('s2').value;
+  const m=A.length, n=B.length;
+  dp = Array.from({length:m+1},()=>Array(n+1).fill(0));
+
+  for(let i=1;i<=m;i++){
+    for(let j=1;j<=n;j++){
+      dp[i][j] = A[i-1]===B[j-1] ? dp[i-1][j-1]+1 :
+                 Math.max(dp[i-1][j],dp[i][j-1]);
+    }
+  }
+  render(A,B);
+  computePath(A,B);
+}
+
+function render(A,B){
+  const g = el('grid'); g.innerHTML='';
+  let html = `<table><tr><th></th><th></th>`;
+  for(let c of B) html+=`<th><div class="char-label">${c}</div></th>`;
+  html+=`</tr>`;
+
+  for(let i=0;i<=A.length;i++){
+    html+=`<tr>`;
+    html+=`<th>${i>0?`<div class="char-label">${A[i-1]}</div>`:""}</th>`;
+    for(let j=0;j<=B.length;j++){
+      const v=dp[i][j];
+      const match=(i>0&&j>0&&A[i-1]===B[j-1]);
+      html+=`<td class="dp-cell ${match?"cell-match":""}" data-i="${i}" data-j="${j}">
+        <div class="dp-value">${v}</div>
+      </td>`;
+    }
+    html+=`</tr>`;
+  }
+  html+=`</table>`;
+  g.innerHTML=html;
+}
+
+function computePath(A,B){
+  let i=A.length, j=B.length;
+  finalPath=[]; path=[];
+  while(i>0||j>0){
+    path.push([i,j]);
+    if(i>0 && j>0 && A[i-1]===B[j-1]){
+      finalPath.push([i,j]); i--; j--;
+    } else if(i>0 && (j===0 || dp[i-1][j]>=dp[i][j-1])) i--;
+    else j--;
+  }
+  path.push([0,0]);
+  path.reverse();
+  finalPath.reverse();
+  pos=0;
+}
+
+function highlight(i,j){
+  document.querySelectorAll('.cell-current').forEach(c=>c.classList.remove('cell-current'));
+  const cell = document.querySelector(`td[data-i="${i}"][data-j="${j}"]`);
+  if(cell) cell.classList.add('cell-current');
+}
+
+function showPath(i,j){
+  const cell = document.querySelector(`td[data-i="${i}"][data-j="${j}"]`);
+  if(cell) cell.classList.add('cell-path');
+}
+
+function step(){
+  if(pos>=path.length){
+    showResult(); return;
+  }
+  const [i,j]=path[pos++];
+  highlight(i,j);
+  showPath(i,j);
+}
+
+function auto(){
+  clearAnim();
+  anim=setInterval(()=>{
+    if(pos>=path.length){
+      clearAnim(); showResult(); return;
+    }
+    step();
+  },250);
+}
+
+function showResult(){
+  const A=el('s1').value;
+  const result = finalPath.map(([i,j]) => A[i-1]).join('');
+  el('lcsFinal').textContent = `LCS = "${result}"`;
+}
+
+function clearAnim(){ if(anim){clearInterval(anim); anim=null;} }
+
+el('build').onclick=()=>{ buildDP(); el('lcsFinal').textContent=''; };
+el('step').onclick=step;
+el('auto').onclick=auto;
+el('reset').onclick=()=>{location.reload()};
+buildDP();
+</script>
+</body>
+</html>
